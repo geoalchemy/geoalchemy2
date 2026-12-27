@@ -202,7 +202,7 @@ def create_spatial_index(bind, table, col):
     if col.computed is not None:
         # Do not create spatial index for computed columns
         return
-    stmt = select(*_format_select_args(func.CreateSpatialIndex(table.name, col.name)))
+    stmt = select(*_format_select_args(func.CreateSpatialIndex(str(table.name), str(col.name))))
     stmt = stmt.execution_options(autocommit=True)
     bind.execute(stmt)
 
@@ -213,9 +213,11 @@ def disable_spatial_index(bind, table, col):
         # Do not disable spatial index for computed columns because it can not exist
         return
     # Check if the spatial index is enabled
-    stmt = select(*_format_select_args(func.CheckSpatialIndex(table.name, col.name)))
+    stmt = select(*_format_select_args(func.CheckSpatialIndex(str(table.name), str(col.name))))
     if bind.execute(stmt).fetchone()[0] is not None:
-        stmt = select(*_format_select_args(func.DisableSpatialIndex(table.name, col.name)))
+        stmt = select(
+            *_format_select_args(func.DisableSpatialIndex(str(table.name), str(col.name)))
+        )
         stmt = stmt.execution_options(autocommit=True)
         bind.execute(stmt)
         bind.execute(
@@ -321,8 +323,8 @@ def after_create(table, bind, **kw):
             del col._actual_type
             dimension = get_col_dim(col)
             args = [
-                table.name,
-                col.name,
+                str(table.name),
+                str(col.name),
                 col.type.srid,
                 col.type.geometry_type or "GEOMETRY",
                 dimension,
@@ -357,7 +359,7 @@ def before_drop(table, bind, **kw):
         # Disable spatial indexes if present
         disable_spatial_index(bind, table, col)
 
-        args = [table.name, col.name]
+        args = [str(table.name), str(col.name)]
 
         stmt = select(*_format_select_args(func.DiscardGeometryColumn(*args)))
         stmt = stmt.execution_options(autocommit=True)
