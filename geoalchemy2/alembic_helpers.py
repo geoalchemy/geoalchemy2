@@ -22,6 +22,7 @@ from alembic.operations import ops
 from sqlalchemy import Column
 from sqlalchemy import MetaData
 from sqlalchemy import Table
+from sqlalchemy import select
 from sqlalchemy import text
 from sqlalchemy.dialects.mssql.base import MSDialect
 from sqlalchemy.dialects.mysql.base import MySQLDialect
@@ -384,13 +385,15 @@ def add_geospatial_column(operations, operation):
         else:
             geospatial_core_type = operation.column.type
         operations.execute(
-            func.AddGeometryColumn(
-                table_name,
-                column_name,
-                geospatial_core_type.srid,
-                geospatial_core_type.geometry_type,
-                geospatial_core_type.dimension,
-                not geospatial_core_type.nullable,
+            select(
+                func.AddGeometryColumn(
+                    table_name,
+                    column_name,
+                    geospatial_core_type.srid,
+                    geospatial_core_type.geometry_type,
+                    geospatial_core_type.dimension,
+                    not geospatial_core_type.nullable,
+                )
             )
         )
     elif "postgresql" in dialect.name:
@@ -936,7 +939,9 @@ def create_geospatial_index(operations, operation):
 
     if dialect.name == "sqlite":
         assert len(operation.columns) == 1, "A spatial index must be set on one column only"
-        operations.execute(func.CreateSpatialIndex(operation.table_name, operation.columns[0]))
+        operations.execute(
+            select(func.CreateSpatialIndex(operation.table_name, operation.columns[0]))
+        )
     elif dialect.name == "mssql":
         from geoalchemy2.admin.dialects.mssql import (
             create_spatial_index as create_mssql_spatial_index,
@@ -972,7 +977,9 @@ def drop_geospatial_index(operations, operation):
     dialect = bind.dialect
 
     if dialect.name == "sqlite":
-        operations.execute(func.DisableSpatialIndex(operation.table_name, operation.column_name))
+        operations.execute(
+            select(func.DisableSpatialIndex(operation.table_name, operation.column_name))
+        )
     elif dialect.name == "mssql":
         from geoalchemy2.admin.dialects.mssql import drop_spatial_index as drop_mssql_spatial_index
 
